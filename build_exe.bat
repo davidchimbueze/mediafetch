@@ -1,15 +1,15 @@
 @echo off
 setlocal enabledelayedexpansion
-title Building Argus Studio Desktop Installer
+title Building MediaFetch Desktop Installer
 echo =======================================================
-echo   Argus Studio - Windows Desktop Build & Packaging
+echo   MediaFetch - Windows Desktop Build & Packaging
 echo =======================================================
 echo.
 
 cd /d "%~dp0"
 
-echo [1/3] Packaging Executable via ArgusStudio.spec...
-python -m PyInstaller ArgusStudio.spec --noconfirm --clean
+echo [1/3] Packaging Executable via MediaFetch.spec...
+python -m PyInstaller MediaFetch.spec --noconfirm --clean
 
 if %ERRORLEVEL% NEQ 0 (
     echo.
@@ -18,12 +18,12 @@ if %ERRORLEVEL% NEQ 0 (
     exit /b %ERRORLEVEL%
 )
 
-if exist "dist\ArgusStudio.exe" (
-    copy /Y "dist\ArgusStudio.exe" "dist\ArgusStudio-Portable.exe" >nul
-    copy /Y "dist\ArgusStudio.exe" "dist\Argus Studio.exe" >nul
+if exist "dist\MediaFetch.exe" (
+    copy /Y "dist\MediaFetch.exe" "dist\MediaFetch-Portable.exe" >nul
+    copy /Y "dist\MediaFetch.exe" "dist\MediaFetch.exe" >nul
     echo [OK] Standalone executables ready in dist\
 ) else (
-    echo [ERROR] dist\ArgusStudio.exe not found!
+    echo [ERROR] dist\MediaFetch.exe not found!
     pause
     exit /b 1
 )
@@ -46,7 +46,7 @@ if exist "!ISCC_PATH!" (
         echo.
         echo =======================================================
         echo [SUCCESS] Windows Installer Ready:
-        echo   dist\ArgusStudio-Setup.exe
+        echo   dist\MediaFetch-Setup.exe
         echo =======================================================
     ) else (
         echo [WARNING] Inno Setup compilation encountered an issue.

@@ -22,7 +22,13 @@ def get_data_dir() -> str:
     else:
         base = os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share"))
 
-    data_dir = os.path.join(base, "ArgusStudio")
+    data_dir = os.path.join(base, "MediaFetch")
+    legacy_dir = os.path.join(base, "ArgusStudio")
+    if os.path.exists(legacy_dir) and not os.path.exists(data_dir):
+        try:
+            shutil.copytree(legacy_dir, data_dir)
+        except Exception:
+            pass
     os.makedirs(data_dir, exist_ok=True)
     return data_dir
 
@@ -39,7 +45,7 @@ BIN_DIR = get_bin_dir()
 CONFIG_FILE = os.path.join(DATA_DIR, "config.json")
 LIBRARY_FILE = os.path.join(DATA_DIR, "library.json")
 COOKIES_FILE = os.path.join(DATA_DIR, "cookies.txt")
-LOG_FILE = os.path.join(DATA_DIR, "argus_runtime.log")
+LOG_FILE = os.path.join(DATA_DIR, "mediafetch_runtime.log")
 
 # Legacy migration
 _repo_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

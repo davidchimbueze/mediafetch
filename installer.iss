@@ -1,11 +1,11 @@
-; Inno Setup Script for Argus Studio
-#define MyAppName "Argus Studio"
+; Inno Setup Script for MediaFetch
+#define MyAppName "MediaFetch"
 #define MyAppVersion "2.2.0"
-#define MyAppPublisher "Argus Studio"
-#define MyAppExeName "ArgusStudio.exe"
+#define MyAppPublisher "MediaFetch"
+#define MyAppExeName "MediaFetch.exe"
 
 [Setup]
-AppId={{5E97D4B6-3F82-4B6E-85A2-63E8CF615438}
+AppId={{7B891F4E-9A31-4A5B-975D-19E47FA738F2}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
@@ -13,7 +13,7 @@ DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 OutputDir=dist
-OutputBaseFilename=ArgusStudio-Setup-v2.2.0
+OutputBaseFilename=MediaFetch-Setup-v2.2.0
 SetupIconFile=app_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/ultra64

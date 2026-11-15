@@ -281,7 +281,7 @@ class DownloaderEngine:
                 "YouTube Bot Protection Encountered:\n\n"
                 "YouTube requested client verification for this request.\n\n"
                 "Solutions:\n"
-                "1. Argus Studio has applied mobile client routing automatically.\n"
+                "1. MediaFetch has applied mobile client routing automatically.\n"
                 "2. If still restricted, select your active browser under 'Session Auth' to authenticate requests."
             )
         if "ffmpeg" in msg.lower() and ("not found" in msg.lower() or "postprocessing" in msg.lower()):

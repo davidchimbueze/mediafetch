@@ -1,5 +1,5 @@
 """
-Core data models for Argus Studio.
+Core data models for MediaFetch.
 """
 
 import threading

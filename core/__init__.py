@@ -1,5 +1,5 @@
 """
-Argus Studio - Core Domain Package
+MediaFetch - Core Domain Package
 Platform-agnostic ingestion engine, queue management, and data models.
 """
 

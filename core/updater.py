@@ -1,5 +1,5 @@
 """
-Argus Studio - In-App Automated Update System
+MediaFetch - In-App Automated Update System
 Provides seamless background update checking, binary staging, and in-place application replacement
 without requiring users to manually visit websites or run setup wizards.
 """
@@ -54,7 +54,7 @@ class UpdateManager:
             urls_to_try.append(f"https://api.github.com/repos/{self.repo}/releases/latest")
 
         headers = {
-            "User-Agent": f"ArgusStudio/{self.current_version} ({platform.system()})",
+            "User-Agent": f"MediaFetch/{self.current_version} ({platform.system()})",
             "Accept": "application/vnd.github.v3+json, application/json",
         }
 
@@ -80,7 +80,7 @@ class UpdateManager:
                         d_url = a.get("browser_download_url")
                         if "setup" in name and name.endswith(".exe"):
                             installer_url = d_url
-                        elif ("portable" in name or name == "argusstudio.exe") and name.endswith(".exe"):
+                        elif ("portable" in name or name == "mediafetch.exe") and name.endswith(".exe"):
                             portable_url = d_url
 
                     # Fallback to direct download url if custom endpoint provided it
@@ -139,17 +139,17 @@ class UpdateManager:
         Download update payload with real-time byte telemetry.
         Returns path to staged executable file.
         """
-        temp_dir = os.path.join(tempfile.gettempdir(), "ArgusStudio_Update")
+        temp_dir = os.path.join(tempfile.gettempdir(), "MediaFetch_Update")
         os.makedirs(temp_dir, exist_ok=True)
 
-        filename = os.path.basename(download_url.split("?")[0]) or "ArgusStudio-Update.exe"
+        filename = os.path.basename(download_url.split("?")[0]) or "MediaFetch-Update.exe"
         if not filename.endswith(".exe"):
             filename += ".exe"
 
         dest_file = os.path.join(temp_dir, filename)
 
         session = requests.Session()
-        session.headers.update({"User-Agent": f"ArgusStudio-Updater/{self.current_version}"})
+        session.headers.update({"User-Agent": f"MediaFetch-Updater/{self.current_version}"})
 
         with session.get(download_url, stream=True, timeout=30, verify=certifi.where()) as resp:
             resp.raise_for_status()
@@ -190,7 +190,7 @@ class UpdateManager:
         # If user is running in developer python mode
         if not is_frozen:
             raise RuntimeError(
-                "In-app binary update is only supported when running the compiled Argus Studio executable.\n"
+                "In-app binary update is only supported when running the compiled MediaFetch executable.\n"
                 "In developer mode, pull latest source with: git pull"
             )
 

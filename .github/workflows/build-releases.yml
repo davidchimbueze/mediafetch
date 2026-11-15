@@ -54,7 +54,7 @@ jobs:
       - name: Build Executable & Inno Setup Installer
         shell: pwsh
         run: |
-          python -m PyInstaller ArgusStudio.spec --noconfirm
+          python -m PyInstaller MediaFetch.spec --noconfirm
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
 
       - name: Upload Windows Asset to Release
@@ -98,7 +98,7 @@ jobs:
 
       - name: Build Linux Standalone Binary
         run: |
-          pyinstaller --name ArgusStudio --onefile --windowed \
+          pyinstaller --name MediaFetch --onefile --windowed \
             --add-data "app_icon.png:." \
             --hidden-import "darkdetect" \
             --hidden-import "mutagen" \
@@ -106,7 +106,7 @@ jobs:
             --collect-all "customtkinter" \
             --collect-all "curl_cffi" \
             app.py
-          tar -czvf ArgusStudio-Linux-x86_64.tar.gz -C dist ArgusStudio
+          tar -czvf MediaFetch-Linux-x86_64.tar.gz -C dist MediaFetch
 
       - name: Upload Linux Asset to Release
         env:
@@ -114,7 +114,7 @@ jobs:
         run: |
           TAG="${{ inputs.tag }}"
           if [ -z "$TAG" ]; then TAG="${{ github.ref_name }}"; fi
-          gh release upload "$TAG" ArgusStudio-Linux-x86_64.tar.gz --clobber
+          gh release upload "$TAG" MediaFetch-Linux-x86_64.tar.gz --clobber
 
   # ==========================================
   # MACOS BUILD (.app Bundle Archive)
@@ -144,7 +144,7 @@ jobs:
 
       - name: Build macOS App Bundle
         run: |
-          pyinstaller --name "Argus Studio" --windowed --noconfirm \
+          pyinstaller --name "MediaFetch" --windowed --noconfirm \
             --icon app_icon.png \
             --add-data "app_icon.png:." \
             --hidden-import "darkdetect" \
@@ -154,7 +154,7 @@ jobs:
             --collect-all "curl_cffi" \
             app.py
           cd dist
-          zip -r ../ArgusStudio-macOS.zip "Argus Studio.app"
+          zip -r ../MediaFetch-macOS.zip "MediaFetch.app"
           cd ..
 
       - name: Upload macOS Asset to Release
@@ -163,4 +163,4 @@ jobs:
         run: |
           TAG="${{ inputs.tag }}"
           if [ -z "$TAG" ]; then TAG="${{ github.ref_name }}"; fi
-          gh release upload "$TAG" ArgusStudio-macOS.zip --clobber
+          gh release upload "$TAG" MediaFetch-macOS.zip --clobber

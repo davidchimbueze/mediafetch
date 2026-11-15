@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="app_icon.png" alt="Argus Studio Logo" width="96" height="96" />
+<img src="app_icon.png" alt="MediaFetch Logo" width="96" height="96" />
 
-# Argus Studio
+# MediaFetch
 
 **A cross-platform desktop media downloader and format converter built with CustomTkinter, yt-dlp, and FFmpeg.**
 
@@ -21,7 +21,7 @@
 
 ## Overview
 
-**Argus Studio** is a desktop application for downloading and transcoding online media across Windows, Linux, and macOS. It provides a clean, responsive interface for single links, playlists, and batch URLs, backed by concurrent worker queues and high-efficiency media tools.
+**MediaFetch** is a desktop application for downloading and transcoding online media across Windows, Linux, and macOS. It provides a clean, responsive interface for single links, playlists, and batch URLs, backed by concurrent worker queues and high-efficiency media tools.
 
 ### Architecture
 - **Desktop UI (`desktop/`)**: Built with CustomTkinter, supporting system, dark, and light themes, responsive queue telemetry (speed, ETA, progress), and diagnostics.
@@ -36,19 +36,19 @@ Earlier prototypes evaluated cloud backend services, but desktop execution prove
 
 - **Datacenter IP Restrictions**: Major streaming platforms block requests originating from cloud host IP ranges (AWS, DigitalOcean, Render, etc.) with automated bot challenges. Running directly on a local desktop uses residential network connections where requests pass normally.
 - **Zero Bandwidth Costs**: Downloading and transcoding high-resolution video streams in the cloud consumes substantial bandwidth, quickly hitting hosting caps or requiring costly proxy infrastructure. A local desktop app incurs zero hosting expense.
-- **Direct Local File Storage**: Media saves directly into the user's `Downloads\ArgusStudio` directory.
+- **Direct Local File Storage**: Media saves directly into the user's `Downloads\MediaFetch` directory.
 - **Hardware Utilization**: Audio conversion, video stream merging, and section clipping leverage the user's multi-core CPU and disk directly without container resource caps.
 
 ---
 
 ## Engineering Decisions
 
-| Challenge | Cause | Resolution in Argus Studio |
+| Challenge | Cause | Resolution in MediaFetch |
 | :--- | :--- | :--- |
 | **Datacenter Bot Blocks** | Streaming platforms reject requests originating from cloud host IP ranges. | **Residential Desktop Execution**: Direct client execution paired with anti-bot client profile rotation (`['android', 'ios', 'web_creator', 'mweb']`). |
 | **TLS Fingerprinting on Alternative Sites** | Non-YouTube sites (e.g. Dailymotion, Vimeo) reject default Python HTTP clients. | **`curl_cffi` Impersonation**: Uses browser-mimicking TLS fingerprints so requests succeed across different media extractors. |
 | **Bundled FFmpeg Path Discovery (Windows)** | In PyInstaller single-file builds, `sys._MEIPASS` points to a temporary directory, missing the FFmpeg binaries installed into `{app}\bin`. | **Application-Relative Discovery**: `get_ffmpeg_location()` in `core/engine.py` inspects `os.path.join(os.path.dirname(sys.executable), "bin")` first, ensuring bundled binaries work out of the box on Windows. |
-| **Cross-Platform Storage Isolation** | Operating systems store user preferences in different locations. | **Platform-Native Paths**: Automatically resolves `%APPDATA%\ArgusStudio` (Windows), `~/.local/share/ArgusStudio` (Linux), and `~/Library/Application Support/ArgusStudio` (macOS). |
+| **Cross-Platform Storage Isolation** | Operating systems store user preferences in different locations. | **Platform-Native Paths**: Automatically resolves `%APPDATA%\MediaFetch` (Windows), `~/.local/share/MediaFetch` (Linux), and `~/Library/Application Support/MediaFetch` (macOS). |
 | **Update Check 404 Handling** | When no GitHub releases exist yet, the GitHub API returns HTTP 404, which previously triggered a generic connection error. | **Status Fallback**: `core/updater.py` handles 404 by returning `"Running latest build"` rather than raising an error dialog. |
 | **DASH Stream Multiplexing** | High-definition formats (1080p, 1440p, 4K) serve video and audio as separate tracks. | **Integrated FFmpeg Engine**: Bundled static binaries on Windows, and seamless discovery of system FFmpeg on Linux and macOS. |
 | **Windows File Locking (`WinError 32`)** | Antivirus scanners and Windows Search Indexer can lock `.part` temporary files during finalization. | **Direct-to-Target File I/O**: Downloads stream directly to destination containers (`nopart: True`) with exponential retry backoff. |
@@ -72,8 +72,8 @@ Earlier prototypes evaluated cloud backend services, but desktop execution prove
 Precompiled packages for all platforms are available on the [Releases](https://github.com/ChimbuezeDavidbackup/argus-studio/releases) page:
 
 ### 🪟 Windows
-1. Download **`ArgusStudio-Setup-v2.2.0.exe`**.
-2. Run the setup installer (installs to `%LOCALAPPDATA%\Programs\Argus Studio` without administrator rights).
+1. Download **`MediaFetch-Setup-v2.2.0.exe`**.
+2. Run the setup installer (installs to `%LOCALAPPDATA%\Programs\MediaFetch` without administrator rights).
 3. Launch from the desktop shortcut or Start Menu. Static FFmpeg and FFprobe binaries are bundled.
 
 ---
@@ -83,11 +83,11 @@ Precompiled packages for all platforms are available on the [Releases](https://g
    ```bash
    sudo apt update && sudo apt install -y python3-tk ffmpeg
    ```
-2. Download and extract **`ArgusStudio-Linux-x86_64.tar.gz`**:
+2. Download and extract **`MediaFetch-Linux-x86_64.tar.gz`**:
    ```bash
-   tar -xzvf ArgusStudio-Linux-x86_64.tar.gz
-   chmod +x ArgusStudio
-   ./ArgusStudio
+   tar -xzvf MediaFetch-Linux-x86_64.tar.gz
+   chmod +x MediaFetch
+   ./MediaFetch
    ```
 
 ---
@@ -97,13 +97,13 @@ Precompiled packages for all platforms are available on the [Releases](https://g
    ```bash
    brew install ffmpeg
    ```
-2. Download **`ArgusStudio-macOS.zip`**, extract the archive, and move **`Argus Studio.app`** to your `/Applications` folder.
+2. Download **`MediaFetch-macOS.zip`**, extract the archive, and move **`MediaFetch.app`** to your `/Applications` folder.
 
 ---
 
 ## Releases & Updates
 
-Argus Studio utilizes a multi-platform GitHub Actions CI/CD pipeline that automatically builds and attaches native binaries for Windows, Linux, and macOS upon every version tag release.
+MediaFetch utilizes a multi-platform GitHub Actions CI/CD pipeline that automatically builds and attaches native binaries for Windows, Linux, and macOS upon every version tag release.
 
 The desktop client includes an in-app updater that checks for newer version tags:
 1. On launch (or via **Settings > Check for Updates**), the app queries the GitHub Releases API.
@@ -123,14 +123,14 @@ The desktop client includes an in-app updater that checks for newer version tags
 ### Build Commands
 ```bash
 # Windows (PyInstaller + Inno Setup)
-python -m PyInstaller ArgusStudio.spec --noconfirm
+python -m PyInstaller MediaFetch.spec --noconfirm
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer.iss
 
 # Linux (Standalone Binary)
-pyinstaller --name ArgusStudio --onedir --windowed --noconfirm app.py
+pyinstaller --name MediaFetch --onedir --windowed --noconfirm app.py
 
 # macOS (Application Bundle)
-pyinstaller --name ArgusStudio --windowed --noconfirm app.py
+pyinstaller --name MediaFetch --windowed --noconfirm app.py
 ```
 
 ---
@@ -138,9 +138,9 @@ pyinstaller --name ArgusStudio --windowed --noconfirm app.py
 ## Diagnostics
 
 - **Log File Locations**:
-  - **Windows**: `%APPDATA%\ArgusStudio\argus_runtime.log`
-  - **Linux**: `~/.local/share/ArgusStudio/argus_runtime.log`
-  - **macOS**: `~/Library/Application Support/ArgusStudio/argus_runtime.log`
+  - **Windows**: `%APPDATA%\MediaFetch\mediafetch_runtime.log`
+  - **Linux**: `~/.local/share/MediaFetch/mediafetch_runtime.log`
+  - **macOS**: `~/Library/Application Support/MediaFetch/mediafetch_runtime.log`
 - **FFmpeg Status**: Check status in the app under **Settings > Diagnostics**.
 
 ---

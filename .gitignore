@@ -8,7 +8,7 @@ build/
 dist/
 bin/
 *.spec
-!ArgusStudio.spec
+!MediaFetch.spec
 
 # User & Local Data
 config.json

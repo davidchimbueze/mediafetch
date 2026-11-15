@@ -1,5 +1,5 @@
 """
-Argus Studio - Windows Desktop Application Launcher
+MediaFetch - Windows Desktop Application Launcher
 """
 
 from desktop.app import main

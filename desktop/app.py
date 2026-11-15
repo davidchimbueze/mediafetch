@@ -1,6 +1,6 @@
 """
-Argus Studio - Native Windows Desktop Application (CustomTkinter).
-Modern, clean, balanced interface inspired by the Argus Studio web application.
+MediaFetch - Native Windows Desktop Application (CustomTkinter).
+Modern, clean, balanced interface inspired by the MediaFetch web application.
 Supports Dark, Light, and System themes, real-time live telemetry, and collapsible power tools.
 """
 
@@ -67,7 +67,7 @@ def _global_exception_handler(exc_type, exc_value, exc_tb):
     logging.critical("Fatal Unhandled Exception:\n%s", err_text)
     try:
         messagebox.showerror(
-            "Argus Studio - Runtime Error",
+            "MediaFetch - Runtime Error",
             f"An unexpected error occurred:\n\n{exc_value}\n\nDiagnostics have been logged to:\n{LOG_FILE}"
         )
     except Exception:
@@ -131,7 +131,7 @@ PALETTE = {
 
 
 
-class ArgusStudioApp(ctk.CTk):
+class MediaFetchApp(ctk.CTk):
     def __init__(self):
         super().__init__()
 
@@ -146,7 +146,7 @@ class ArgusStudioApp(ctk.CTk):
         ctk.set_default_color_theme("blue")
 
         # Window Config
-        self.title("Argus Studio")
+        self.title("MediaFetch")
         self.geometry("1140x840")
         self.minsize(1020, 720)
         self.configure(fg_color=PALETTE["bg_main"])
@@ -202,7 +202,7 @@ class ArgusStudioApp(ctk.CTk):
 
         self.brand_title = ctk.CTkLabel(
             self.brand_frame,
-            text="Argus Studio",
+            text="MediaFetch",
             font=ctk.CTkFont(size=18, weight="bold"),
             text_color=PALETTE["text_primary"]
         )
@@ -330,7 +330,7 @@ class ArgusStudioApp(ctk.CTk):
         self.update_banner = ctk.CTkFrame(self.main_container, fg_color="#14532d", corner_radius=8)
         self.update_banner_lbl = ctk.CTkLabel(
             self.update_banner,
-            text="Update Available: Argus Studio update is ready",
+            text="Update Available: MediaFetch update is ready",
             font=ctk.CTkFont(size=12, weight="bold"),
             text_color="#86efac"
         )
@@ -1893,14 +1893,14 @@ class ArgusStudioApp(ctk.CTk):
             )
             self.apply_update_btn.pack(side="right", padx=(8, 0))
 
-            self.update_banner_lbl.configure(text=f"Update Available: Argus Studio v{latest} is ready")
+            self.update_banner_lbl.configure(text=f"Update Available: MediaFetch v{latest} is ready")
             self.update_banner.grid(row=2, column=0, sticky="ew", padx=20, pady=(6, 0))
 
             if show_popup_if_none:
                 notes = info.get("release_notes", "")
                 if messagebox.askyesno(
                     "Update Available",
-                    f"A new version of Argus Studio (v{latest}) is available!\n\nRelease Notes:\n{notes}\n\nWould you like to install the update now?"
+                    f"A new version of MediaFetch (v{latest}) is available!\n\nRelease Notes:\n{notes}\n\nWould you like to install the update now?"
                 ):
                     self._start_inapp_update()
         else:
@@ -1912,7 +1912,7 @@ class ArgusStudioApp(ctk.CTk):
             else:
                 self.update_status_label.configure(text=f"● You are running the latest version (v{APP_VERSION})", text_color="#10b981")
                 if show_popup_if_none:
-                    messagebox.showinfo("Up to Date", f"Argus Studio v{APP_VERSION} is the latest available version.")
+                    messagebox.showinfo("Up to Date", f"MediaFetch v{APP_VERSION} is the latest available version.")
 
     def _start_inapp_update(self):
         if not self.cached_update_info or not self.cached_update_info.get("download_url"):
@@ -2012,7 +2012,7 @@ class ArgusStudioApp(ctk.CTk):
         self.ffmpeg_plbl.pack_forget()
 
         if success:
-            messagebox.showinfo("FFmpeg Configured", "Portable FFmpeg has been successfully installed and linked to Argus Studio!")
+            messagebox.showinfo("FFmpeg Configured", "Portable FFmpeg has been successfully installed and linked to MediaFetch!")
         else:
             messagebox.showerror("FFmpeg Installation Failed", f"Unable to automatically download FFmpeg:\n{err}")
 
@@ -2044,9 +2044,12 @@ def main():
     theme = cfg.get("theme", "System")
     ctk.set_appearance_mode(theme)
     ctk.set_default_color_theme("blue")
-    app = ArgusStudioApp()
+    app = MediaFetchApp()
     app.mainloop()
 
 
 if __name__ == "__main__":
     main()
+
+# Backward compatibility alias
+ArgusStudioApp = MediaFetchApp
