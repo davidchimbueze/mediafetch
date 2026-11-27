@@ -126,6 +126,31 @@ class QueueManager:
                 added.append(task)
         return added
 
+    def pause_task(self, task_id: str):
+        """Pause an active downloading task, preserving downloaded data for resume."""
+        with self._lock:
+            task = self.tasks.get(task_id)
+            if task and task.status == "downloading":
+                task.status = "paused"
+                task.abort_event.set()
+                task.speed = "Paused"
+                task.eta = "--"
+                self._notify_updated(task)
+
+    def resume_task(self, task_id: str) -> Optional[DownloadTask]:
+        """Resume a paused task."""
+        with self._lock:
+            task = self.tasks.get(task_id)
+            if task and task.status == "paused":
+                task.status = "queued"
+                task.abort_event.clear()
+                task.error_msg = None
+                task.speed = "Queued"
+                task.eta = "--"
+                self._notify_updated(task)
+                return task
+        return None
+
     def cancel_task(self, task_id: str):
         """Immediately abort active download or cancel pending queued task."""
         with self._lock:
@@ -212,19 +237,22 @@ class QueueManager:
                 self._active_workers -= 1
             return
 
+        _last_notify = [0.0]
+
         def task_progress_hook(d: Dict[str, Any]):
-            if task.status == "canceled":
+            if task.status in ("canceled", "paused"):
                 return
             status = d.get("status")
             if status == "downloading":
+                now = time.time()
                 total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
                 downloaded = d.get("downloaded_bytes") or 0
                 ratio = (downloaded / total) if total > 0 else 0.0
 
-                raw_speed = d.get("_speed_str", "0 B/s")
-                raw_eta = d.get("_eta_str", "--:--")
-                task.speed = re.sub(r"\x1b\[[0-9;]*m", "", raw_speed).strip()
-                task.eta = re.sub(r"\x1b\[[0-9;]*m", "", raw_eta).strip()
+                raw_speed = d.get("_speed_str") or "0 B/s"
+                raw_eta = d.get("_eta_str") or "--:--"
+                task.speed = re.sub(r"\x1b\[[0-9;]*m", "", str(raw_speed)).strip()
+                task.eta = re.sub(r"\x1b\[[0-9;]*m", "", str(raw_eta)).strip()
 
                 tot_mb = total / (1024 * 1024) if total > 0 else 0.0
                 dl_mb = downloaded / (1024 * 1024) if downloaded > 0 else 0.0
@@ -232,7 +260,10 @@ class QueueManager:
                 task.size_info = f"{dl_mb:.1f} MB / {tot_mb:.1f} MB ({percent_str})"
                 task.progress = ratio
 
-                self._notify_updated(task)
+                # Throttle UI notifications to max ~6 FPS (150ms interval) to prevent UI event loop flooding
+                if (now - _last_notify[0] >= 0.15) or (ratio >= 0.999):
+                    _last_notify[0] = now
+                    self._notify_updated(task)
 
             elif status == "finished":
                 task.progress = 1.0
@@ -275,7 +306,11 @@ class QueueManager:
             self._notify_completed(task)
 
         except Exception as e:
-            if task.status != "canceled" and not task.abort_event.is_set():
+            if task.status == "paused":
+                task.speed = "Paused"
+                task.eta = "--"
+                self._notify_updated(task)
+            elif task.status != "canceled" and not task.abort_event.is_set():
                 task.status = "failed"
                 task.error_msg = str(e)
                 self._notify_updated(task)

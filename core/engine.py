@@ -156,6 +156,14 @@ def download_portable_ffmpeg(progress_callback: Optional[Callable[[str, float], 
         raise RuntimeError(f"Failed extracting FFmpeg: {e}") from e
 
 
+def is_valid_media_url(url: str) -> bool:
+    """Validate that input URL uses a valid web protocol and contains no control characters."""
+    if not url or not isinstance(url, str):
+        return False
+    u = url.strip()
+    return u.startswith(("http://", "https://")) and len(u) > 10 and not any(c in u for c in ("\n", "\r", "\t", " "))
+
+
 def parse_time_to_seconds(time_str: Optional[str]) -> Optional[int]:
     """Parse time string like '01:30' or '01:15:20' or '90' into seconds."""
     if not time_str or not time_str.strip():

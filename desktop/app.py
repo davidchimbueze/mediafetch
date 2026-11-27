@@ -1351,7 +1351,62 @@ class MediaFetchApp(ctk.CTk):
         for child in parent.winfo_children():
             child.destroy()
 
-        if task.status in ("queued", "downloading"):
+        if task.status == "downloading":
+            c_btn = ctk.CTkButton(
+                parent,
+                text="Cancel",
+                width=52,
+                height=24,
+                corner_radius=4,
+                fg_color=PALETTE["btn_secondary"],
+                hover_color=PALETTE["btn_secondary_hover"],
+                text_color=PALETTE["btn_secondary_text"],
+                command=lambda tid=task.id: self._cancel_task(tid)
+            )
+            c_btn.pack(side="right", padx=(4, 0))
+
+            p_btn = ctk.CTkButton(
+                parent,
+                text="Pause",
+                width=52,
+                height=24,
+                corner_radius=4,
+                fg_color=PALETTE["btn_secondary"],
+                hover_color=PALETTE["btn_secondary_hover"],
+                text_color=PALETTE["btn_secondary_text"],
+                command=lambda tid=task.id: self._pause_task(tid)
+            )
+            p_btn.pack(side="right")
+            return p_btn
+
+        elif task.status == "paused":
+            c_btn = ctk.CTkButton(
+                parent,
+                text="Cancel",
+                width=52,
+                height=24,
+                corner_radius=4,
+                fg_color=PALETTE["btn_secondary"],
+                hover_color=PALETTE["btn_secondary_hover"],
+                text_color=PALETTE["btn_secondary_text"],
+                command=lambda tid=task.id: self._cancel_task(tid)
+            )
+            c_btn.pack(side="right", padx=(4, 0))
+
+            r_btn = ctk.CTkButton(
+                parent,
+                text="Resume",
+                width=55,
+                height=24,
+                corner_radius=4,
+                fg_color=PALETTE["btn_primary"],
+                hover_color=PALETTE["btn_primary_hover"],
+                command=lambda tid=task.id: self._resume_task(tid)
+            )
+            r_btn.pack(side="right")
+            return r_btn
+
+        elif task.status == "queued":
             btn = ctk.CTkButton(
                 parent,
                 text="Cancel",
@@ -1400,9 +1455,19 @@ class MediaFetchApp(ctk.CTk):
             return "#10b981"
         elif status == "failed":
             return "#ef4444"
+        elif status == "paused":
+            return "#f59e0b"
         elif status == "canceled":
             return "#6b7280"
         return "#f59e0b"
+
+    def _pause_task(self, task_id: str):
+        self.queue_mgr.pause_task(task_id)
+        self._update_live_telemetry()
+
+    def _resume_task(self, task_id: str):
+        self.queue_mgr.resume_task(task_id)
+        self._update_live_telemetry()
 
     def _cancel_task(self, task_id: str):
         self.queue_mgr.cancel_task(task_id)
