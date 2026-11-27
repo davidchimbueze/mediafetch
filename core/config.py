@@ -9,7 +9,7 @@ import shutil
 import sys
 from typing import Any, Dict, List
 
-APP_VERSION = "2.2.0"
+APP_VERSION = "3.0.0"
 
 
 def get_data_dir() -> str:

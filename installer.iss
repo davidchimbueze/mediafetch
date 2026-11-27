@@ -1,6 +1,6 @@
 ; Inno Setup Script for MediaFetch
 #define MyAppName "MediaFetch"
-#define MyAppVersion "2.2.0"
+#define MyAppVersion "3.0.0"
 #define MyAppPublisher "MediaFetch"
 #define MyAppExeName "MediaFetch.exe"
 
@@ -13,7 +13,7 @@ DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 OutputDir=dist
-OutputBaseFilename=MediaFetch-Setup-v2.2.0
+OutputBaseFilename=MediaFetch-Setup-v3.0.0
 SetupIconFile=app_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/ultra64

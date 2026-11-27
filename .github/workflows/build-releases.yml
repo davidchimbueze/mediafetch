@@ -102,6 +102,7 @@ jobs:
         run: |
           pyinstaller --name MediaFetch --onefile --windowed \
             --add-data "app_icon.png:." \
+            --add-data "brand_banner.png:." \
             --hidden-import "darkdetect" \
             --hidden-import "mutagen" \
             --hidden-import "PIL" \
@@ -149,6 +150,7 @@ jobs:
           pyinstaller --name "MediaFetch" --windowed --noconfirm \
             --icon app_icon.png \
             --add-data "app_icon.png:." \
+            --add-data "brand_banner.png:." \
             --hidden-import "darkdetect" \
             --hidden-import "mutagen" \
             --hidden-import "PIL" \
