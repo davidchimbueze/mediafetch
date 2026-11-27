@@ -6,8 +6,8 @@
 
 **A cross-platform desktop media downloader and format converter built with CustomTkinter, yt-dlp, and FFmpeg.**
 
-[![Platform: Windows | Linux | macOS](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D6.svg)](https://github.com/ChimbuezeDavidbackup/argus-studio)
-[![Release: v2.2.0](https://img.shields.io/badge/Release-v2.2.0-blue.svg)](https://github.com/ChimbuezeDavidbackup/argus-studio/releases)
+[![Platform: Windows | Linux | macOS](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D6.svg)](https://github.com/ChimbuezeDavidbackup/mediafetch)
+[![Release: v2.2.0](https://img.shields.io/badge/Release-v2.2.0-blue.svg)](https://github.com/ChimbuezeDavidbackup/mediafetch/releases)
 [![Python: 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![UI: CustomTkinter](https://img.shields.io/badge/UI-CustomTkinter-blueviolet.svg)](https://github.com/TomSchimansky/CustomTkinter)
 [![Engine: yt-dlp](https://img.shields.io/badge/Engine-yt--dlp-red.svg)](https://github.com/yt-dlp/yt-dlp)
@@ -69,7 +69,7 @@ Earlier prototypes evaluated cloud backend services, but desktop execution prove
 
 ## Installation
 
-Precompiled packages for all platforms are available on the [Releases](https://github.com/ChimbuezeDavidbackup/argus-studio/releases) page:
+Precompiled packages for all platforms are available on the [Releases](https://github.com/ChimbuezeDavidbackup/mediafetch/releases) page:
 
 ### 🪟 Windows
 1. Download **`MediaFetch-Setup-v2.2.0.exe`**.
