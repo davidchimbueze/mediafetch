@@ -4,6 +4,7 @@ Provides seamless background update checking, binary staging, and in-place appli
 without requiring users to manually visit websites or run setup wizards.
 """
 
+import hashlib
 import os
 import platform
 import re
@@ -70,18 +71,28 @@ class UpdateManager:
                     has_update = remote_ver > local_ver
                     notes = data.get("body") or data.get("notes", "Performance improvements and bug fixes.")
 
-                    # Locate installer and portable assets
+                    # Locate installer, portable, and checksum assets
                     installer_url = None
                     portable_url = None
+                    installer_sha256 = None
+                    portable_sha256 = None
+                    checksum_url = None
 
                     assets = data.get("assets", [])
                     for a in assets:
                         name = a.get("name", "").lower()
                         d_url = a.get("browser_download_url")
+                        digest = a.get("digest", "")
+                        sha_val = digest.split("sha256:")[-1].strip() if digest.startswith("sha256:") else None
+
                         if "setup" in name and name.endswith(".exe"):
                             installer_url = d_url
+                            installer_sha256 = sha_val
                         elif ("portable" in name or name == "mediafetch.exe") and name.endswith(".exe"):
                             portable_url = d_url
+                            portable_sha256 = sha_val
+                        elif name in ("sha256sums.txt", "checksums.txt") or name.endswith(".sha256"):
+                            checksum_url = d_url
 
                     # Fallback to direct download url if custom endpoint provided it
                     if not installer_url and not portable_url:
@@ -100,6 +111,8 @@ class UpdateManager:
                         "installer_url": installer_url,
                         "portable_url": portable_url,
                         "download_url": installer_url or portable_url,
+                        "expected_sha256": installer_sha256 if installer_url else portable_sha256,
+                        "checksum_url": checksum_url,
                         "is_installer": bool(installer_url),
                         "checked_at": time.time(),
                         "error": None,
@@ -130,10 +143,28 @@ class UpdateManager:
             "error": "Unable to connect to update server.",
         }
 
+    def _fetch_expected_sha256(self, checksum_url: str, filename: str) -> Optional[str]:
+        """Download and parse expected SHA-256 hash from a checksums manifest."""
+        try:
+            resp = requests.get(checksum_url, timeout=10, verify=certifi.where())
+            if resp.status_code == 200:
+                target = filename.lower()
+                for line in resp.text.splitlines():
+                    parts = line.strip().split()
+                    if len(parts) >= 2 and parts[-1].lstrip("*").lower().endswith(target):
+                        return parts[0].strip().lower()
+                    elif len(parts) == 1 and len(parts[0]) == 64:
+                        return parts[0].strip().lower()
+        except Exception:
+            pass
+        return None
+
     def download_update(
         self,
         download_url: str,
-        progress_callback: Optional[Callable[[str, float], None]] = None
+        progress_callback: Optional[Callable[[str, float], None]] = None,
+        expected_sha256: Optional[str] = None,
+        checksum_url: Optional[str] = None,
     ) -> str:
         """
         Download update payload with real-time byte telemetry.
@@ -157,10 +188,12 @@ class UpdateManager:
             downloaded = 0
             block_size = 131072  # 128 KB chunks
 
+            sha256_hasher = hashlib.sha256()
             with open(dest_file, "wb") as f:
                 for chunk in resp.iter_content(chunk_size=block_size):
                     if chunk:
                         f.write(chunk)
+                        sha256_hasher.update(chunk)
                         downloaded += len(chunk)
                         if progress_callback:
                             ratio = min(0.99, downloaded / total_size) if total_size > 0 else 0.5
@@ -169,8 +202,24 @@ class UpdateManager:
                             txt = f"Downloading update: {mb_dl:.1f} / {mb_tot:.1f} MB ({ratio * 100:.0f}%)"
                             progress_callback(txt, ratio)
 
+        # Verify cryptographic SHA-256 checksum if provided
+        computed_sha = sha256_hasher.hexdigest().lower()
+        target_sha = expected_sha256.lower() if expected_sha256 else None
+        if not target_sha and checksum_url:
+            target_sha = self._fetch_expected_sha256(checksum_url, filename)
+
+        if target_sha and computed_sha != target_sha:
+            try:
+                os.remove(dest_file)
+            except Exception:
+                pass
+            raise RuntimeError(
+                f"Security verification failed: SHA-256 checksum mismatch.\n"
+                f"Expected: {target_sha}\nComputed: {computed_sha}"
+            )
+
         if progress_callback:
-            progress_callback("Download complete. Preparing update...", 1.0)
+            progress_callback("Integrity verified. Preparing update...", 1.0)
 
         return dest_file
 

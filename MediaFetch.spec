@@ -4,6 +4,7 @@ from PyInstaller.utils.hooks import collect_all
 datas = [
     ('app_icon.ico', '.'),
     ('app_icon.png', '.'),
+    ('brand_banner.png', '.'),
 ]
 binaries = []
 hiddenimports = [
