@@ -23,7 +23,7 @@ from tkinter import filedialog, messagebox
 from typing import Any, Dict, List, Optional
 
 import customtkinter as ctk
-from PIL import Image
+from PIL import Image, ImageTk
 import requests
 
 from core.config import (
@@ -129,12 +129,8 @@ class MediaFetchApp(ctk.CTk):
         self.minsize(1020, 660)
         self.configure(fg_color=PALETTE["bg_canvas"])
 
-        icon_path = get_resource_path("app_icon.ico")
-        if os.path.exists(icon_path):
-            try:
-                self.iconbitmap(icon_path)
-            except Exception:
-                pass
+        self.after(250, self._set_window_icon)
+        self.after(60, self._apply_windows_titlebar_theme)
 
         max_conc = int(self.config_data.get("max_concurrent", 3))
         self.queue_mgr = QueueManager(max_concurrent=max_conc)
@@ -166,6 +162,74 @@ class MediaFetchApp(ctk.CTk):
 
     # ================= LAYOUT SHELL ================= #
 
+    def _set_window_icon(self):
+        try:
+            ico_path = get_resource_path("app_icon.ico")
+            if os.path.exists(ico_path):
+                self.iconbitmap(ico_path)
+            png_path = get_resource_path("app_icon.png")
+            if os.path.exists(png_path):
+                img = Image.open(png_path).convert("RGBA")
+                self._icon_photo = ImageTk.PhotoImage(img)
+                self.wm_iconphoto(True, self._icon_photo)
+        except Exception:
+            pass
+
+    def _apply_windows_titlebar_theme(self):
+        if sys.platform != "win32":
+            return
+        try:
+            import ctypes
+            self.update_idletasks()
+            hwnd = ctypes.windll.user32.GetParent(self.winfo_id())
+            if not hwnd:
+                hwnd = self.winfo_id()
+            is_dark = (ctk.get_appearance_mode().lower() == "dark")
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                hwnd, 20, ctypes.byref(ctypes.c_int(1 if is_dark else 0)), 4
+            )
+            caption_color = 0x00190f0b if is_dark else 0x00fcfaf8
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                hwnd, 35, ctypes.byref(ctypes.c_int(caption_color)), 4
+            )
+        except Exception:
+            pass
+
+    def _truncate_title(self, text: str, max_len: int = 58) -> str:
+        t = (text or "").strip()
+        if len(t) <= max_len:
+            return t
+        return t[:max_len - 3].rstrip() + "..."
+
+    def _build_brand_lockup(self, parent: ctk.CTkFrame, icon_size: int = 36, title_size: int = 16, sub_size: int = 8):
+        row = ctk.CTkFrame(parent, fg_color="transparent")
+        row.pack(anchor="w", fill="x")
+        png_path = get_resource_path("app_icon.png")
+        if os.path.exists(png_path):
+            try:
+                img = Image.open(png_path).convert("RGBA")
+                ctk_icon = ctk.CTkImage(light_image=img, dark_image=img, size=(icon_size, icon_size))
+                ctk.CTkLabel(row, text="", image=ctk_icon).pack(side="left", padx=(0, 10))
+            except Exception:
+                pass
+        txt_stack = ctk.CTkFrame(row, fg_color="transparent")
+        txt_stack.pack(side="left", fill="x")
+        ctk.CTkLabel(
+            txt_stack,
+            text="Media Fetch",
+            font=ctk.CTkFont(size=title_size, weight="bold"),
+            text_color=PALETTE["text_primary"],
+            anchor="w"
+        ).pack(anchor="w")
+        ctk.CTkLabel(
+            txt_stack,
+            text="INSTANT MEDIA EXTRACTION",
+            font=ctk.CTkFont(size=sub_size, weight="bold"),
+            text_color=PALETTE["text_muted"],
+            anchor="w"
+        ).pack(anchor="w")
+        return row
+
     def _load_brand_banner(self, width: int, height: int) -> Optional[ctk.CTkImage]:
         p = get_resource_path("brand_banner.png")
         if os.path.exists(p):
@@ -189,14 +253,10 @@ class MediaFetchApp(ctk.CTk):
         sb_top = ctk.CTkFrame(self.sidebar, fg_color="transparent")
         sb_top.pack(fill="x", padx=16, pady=(18, 0))
 
-        # Brand Lockup (188x48)
+        # Brand Lockup (Theme-aware Icon + Native Text)
         lockup_box = ctk.CTkFrame(sb_top, fg_color="transparent", height=48)
         lockup_box.pack(fill="x", pady=(0, 18))
-        banner_img = self._load_brand_banner(182, 46)
-        if banner_img:
-            ctk.CTkLabel(lockup_box, text="", image=banner_img).pack(anchor="w")
-        else:
-            ctk.CTkLabel(lockup_box, text="Media Fetch", font=ctk.CTkFont(size=18, weight="bold"), text_color=PALETTE["text_primary"]).pack(anchor="w")
+        self._build_brand_lockup(lockup_box, icon_size=36, title_size=16, sub_size=8)
 
         self.nav_frames: Dict[str, ctk.CTkFrame] = {}
         self.nav_labels: Dict[str, ctk.CTkLabel] = {}
@@ -1030,12 +1090,13 @@ class MediaFetchApp(ctk.CTk):
 
         top = ctk.CTkFrame(card, fg_color="transparent")
         top.pack(fill="x", padx=16, pady=(14, 8))
+        top.grid_columnconfigure(1, weight=1)
 
-        ctk.CTkLabel(top, text=task.get_badge_text(), font=ctk.CTkFont(size=11, weight="bold"), fg_color=PALETTE["bg_surface_2"], text_color="#60a5fa", corner_radius=6, padx=8, pady=2).pack(side="left", padx=(0, 10))
-        t_lbl = ctk.CTkLabel(top, text=task.title, font=ctk.CTkFont(size=13, weight="bold"), text_color=PALETTE["text_primary"], anchor="w")
-        t_lbl.pack(side="left", fill="x", expand=True)
+        ctk.CTkLabel(top, text=task.get_badge_text(), font=ctk.CTkFont(size=11, weight="bold"), fg_color=PALETTE["bg_surface_2"], text_color="#60a5fa", corner_radius=6, padx=8, pady=2).grid(row=0, column=0, padx=(0, 10), sticky="w")
+        t_lbl = ctk.CTkLabel(top, text=self._truncate_title(task.title, 62), font=ctk.CTkFont(size=13, weight="bold"), text_color=PALETTE["text_primary"], anchor="w")
+        t_lbl.grid(row=0, column=1, sticky="ew", padx=(0, 12))
         s_lbl = ctk.CTkLabel(top, text=task.status.upper(), font=ctk.CTkFont(size=11, weight="bold"), text_color=self._get_status_color(task.status))
-        s_lbl.pack(side="right")
+        s_lbl.grid(row=0, column=2, sticky="e")
 
         pbar = ctk.CTkProgressBar(card, height=6, fg_color=PALETTE["track_bg"], progress_color=PALETTE["primary"])
         pbar.pack(fill="x", padx=16, pady=6)
@@ -1096,7 +1157,7 @@ class MediaFetchApp(ctk.CTk):
         w = self.queue_widgets.get(task.id)
         if w:
             prev = w.get("last_status")
-            w["title"].configure(text=task.title)
+            w["title"].configure(text=self._truncate_title(task.title, 62))
             w["status"].configure(text=task.status.upper(), text_color=self._get_status_color(task.status))
             w["pbar"].set(max(0.0, min(1.0, float(task.progress or 0.0))))
             w["info"].configure(text=f"{task.speed}  •  {task.size_info}  •  {task.eta}")
@@ -1152,20 +1213,42 @@ class MediaFetchApp(ctk.CTk):
         else:
             messagebox.showwarning("File Not Found", "Media file could not be found on disk.")
 
-    # ================= 4. LIBRARY VIEW ================= #
+    # ================= 4. LIBRARY VIEW (FIGMA EXACT) ================= #
 
     def _build_library_view(self):
         self.view_library.grid_columnconfigure(0, weight=1)
-        self.view_library.grid_rowconfigure(1, weight=1)
+        self.view_library.grid_rowconfigure(2, weight=1)
 
         hdr = ctk.CTkFrame(self.view_library, fg_color="transparent", height=40)
         hdr.grid(row=0, column=0, sticky="ew", pady=(0, 16))
-        ctk.CTkLabel(hdr, text="Media Library", font=ctk.CTkFont(size=20, weight="bold"), text_color=PALETTE["text_primary"]).pack(side="left")
+        ctk.CTkLabel(hdr, text="Downloaded Library", font=ctk.CTkFont(size=20, weight="bold"), text_color=PALETTE["text_primary"]).pack(side="left")
 
-        self.lib_filter_btns = self._make_switcher_pill(hdr, ["All", "Video", "Audio"], "All", self._set_library_filter)
+        self.lib_filter_btns = self._make_switcher_pill(hdr, ["All", "Audio", "Video"], "All", self._set_library_filter)
 
-        self.lib_scroll = ctk.CTkScrollableFrame(self.view_library, fg_color="transparent")
-        self.lib_scroll.grid(row=1, column=0, sticky="nsew")
+        # Library Summary Strip (#111827, 52px)
+        sum_card = ctk.CTkFrame(self.view_library, fg_color=PALETTE["bg_card"], border_color=PALETTE["border"], border_width=1, corner_radius=10, height=52)
+        sum_card.grid(row=1, column=0, sticky="ew", pady=(0, 12))
+        s_row = ctk.CTkFrame(sum_card, fg_color="transparent")
+        s_row.pack(fill="x", padx=16, pady=10)
+
+        self.lib_summary_lbl = ctk.CTkLabel(s_row, text="0 items", font=ctk.CTkFont(size=12), text_color=PALETTE["text_secondary"])
+        self.lib_summary_lbl.pack(side="left")
+        ctk.CTkButton(
+            s_row,
+            text="Open Output Folder",
+            width=142,
+            height=32,
+            corner_radius=6,
+            font=ctk.CTkFont(size=12, weight="bold"),
+            fg_color=PALETTE["bg_surface_2"],
+            hover_color=PALETTE["bg_surface_2_hover"],
+            text_color=PALETTE["text_primary"],
+            command=lambda: self._open_folder(self.config_data.get("download_dir", ""))
+        ).pack(side="right")
+
+        # Library List Card (#111827 container)
+        self.lib_scroll = ctk.CTkScrollableFrame(self.view_library, fg_color=PALETTE["bg_card"], border_color=PALETTE["border"], border_width=1, corner_radius=12)
+        self.lib_scroll.grid(row=2, column=0, sticky="nsew")
 
     def _set_library_filter(self, value: str):
         for opt, b in self.lib_filter_btns.items():
@@ -1179,18 +1262,37 @@ class MediaFetchApp(ctk.CTk):
         items = self.library_items
         if self.library_filter != "all":
             items = [i for i in items if i.get("format", "").lower() == self.library_filter]
+
+        dl_dir = self.config_data.get("download_dir", "")
+        self.lib_summary_lbl.configure(text=f"{len(items)} items  •  {dl_dir}")
+
         if not items:
             ctk.CTkLabel(self.lib_scroll, text="No downloaded media found.", font=ctk.CTkFont(size=13), text_color=PALETTE["text_muted"]).pack(pady=40)
             return
+
         for item in items[:50]:
-            card = ctk.CTkFrame(self.lib_scroll, fg_color=PALETTE["bg_card"], border_color=PALETTE["border"], border_width=1, corner_radius=10)
-            card.pack(fill="x", pady=4)
-            row = ctk.CTkFrame(card, fg_color="transparent")
-            row.pack(fill="x", padx=16, pady=12)
-            ctk.CTkLabel(row, text=item.get("title", "Media"), font=ctk.CTkFont(size=13, weight="bold"), text_color=PALETTE["text_primary"]).pack(side="left")
-            ctk.CTkButton(row, text="Play", width=60, height=28, corner_radius=6, fg_color=PALETTE["success"], hover_color=PALETTE["success_hover"], command=lambda p=item.get("path"): self._play_media(p)).pack(side="right", padx=(6, 0))
-            ctk.CTkButton(row, text="Open Folder", width=95, height=28, corner_radius=6, fg_color=PALETTE["bg_surface_2"], hover_color=PALETTE["bg_surface_2_hover"], text_color=PALETTE["text_primary"], command=lambda p=item.get("path"): self._open_folder(p)).pack(side="right")
-            ctk.CTkLabel(row, text=f"{item.get('format')} • {item.get('size')}", font=ctk.CTkFont(size=11), text_color=PALETTE["text_muted"]).pack(side="right", padx=14)
+            row_card = ctk.CTkFrame(self.lib_scroll, fg_color=PALETTE["bg_surface_2"], corner_radius=10)
+            row_card.pack(fill="x", padx=12, pady=5)
+            row_card.grid_columnconfigure(0, weight=1)
+
+            # Left Info Stack (Cleanly truncated title + metadata line)
+            info_stack = ctk.CTkFrame(row_card, fg_color="transparent")
+            info_stack.grid(row=0, column=0, sticky="ew", padx=14, pady=10)
+
+            title_str = self._truncate_title(item.get("title", "Media"), max_len=56)
+            ctk.CTkLabel(info_stack, text=title_str, font=ctk.CTkFont(size=13, weight="bold"), text_color=PALETTE["text_primary"], anchor="w").pack(anchor="w")
+
+            fmt = item.get("format", "MEDIA")
+            sz = item.get("size", "-")
+            ts = item.get("timestamp", "")
+            ctk.CTkLabel(info_stack, text=f"{fmt}  •  {sz}  •  {ts}", font=ctk.CTkFont(size=11), text_color=PALETTE["text_secondary"], anchor="w").pack(anchor="w", pady=(2, 0))
+
+            # Right Action Buttons (Never overlapping text)
+            btns_box = ctk.CTkFrame(row_card, fg_color="transparent")
+            btns_box.grid(row=0, column=1, sticky="e", padx=14, pady=10)
+
+            ctk.CTkButton(btns_box, text="Show in Folder", width=110, height=30, corner_radius=6, font=ctk.CTkFont(size=12, weight="bold"), fg_color=PALETTE["bg_card"], hover_color=PALETTE["bg_surface_2_hover"], text_color=PALETTE["text_primary"], command=lambda p=item.get("path"): self._open_folder(p)).pack(side="left", padx=(0, 8))
+            ctk.CTkButton(btns_box, text="Play", width=68, height=30, corner_radius=6, font=ctk.CTkFont(size=12, weight="bold"), fg_color=PALETTE["primary"], hover_color=PALETTE["primary_hover"], command=lambda p=item.get("path"): self._play_media(p)).pack(side="left")
 
     def _open_folder(self, path: Optional[str]):
         target = os.path.dirname(path) if (path and os.path.isfile(path)) else (path or self.config_data.get("download_dir", ""))
@@ -1270,6 +1372,7 @@ class MediaFetchApp(ctk.CTk):
         ctk.set_appearance_mode(mode)
         self.config_data["theme"] = mode
         save_config(self.config_data)
+        self.after(30, self._apply_windows_titlebar_theme)
         for m, b in self.theme_btns.items():
             act = (m == mode)
             b.configure(fg_color=PALETTE["primary"] if act else PALETTE["bg_surface_2"], hover_color=PALETTE["primary_hover"] if act else PALETTE["bg_surface_2_hover"], text_color="#ffffff" if act else PALETTE["text_secondary"])
@@ -1338,11 +1441,9 @@ class MediaFetchApp(ctk.CTk):
         b_row = ctk.CTkFrame(b_card, fg_color="transparent")
         b_row.pack(fill="x", padx=20, pady=22)
 
-        banner_img = self._load_brand_banner(236, 60)
-        if banner_img:
-            ctk.CTkLabel(b_row, text="", image=banner_img).pack(side="left")
-        else:
-            ctk.CTkLabel(b_row, text="Media Fetch", font=ctk.CTkFont(size=22, weight="bold"), text_color=PALETTE["text_primary"]).pack(side="left")
+        about_lockup_wrap = ctk.CTkFrame(b_row, fg_color="transparent")
+        about_lockup_wrap.pack(side="left")
+        self._build_brand_lockup(about_lockup_wrap, icon_size=48, title_size=20, sub_size=10)
 
         ctk.CTkLabel(b_row, text=f"v{APP_VERSION} Stable", font=ctk.CTkFont(size=12, weight="bold"), fg_color=PALETTE["bg_surface_2"], text_color=PALETTE["text_primary"], corner_radius=6, padx=12, pady=4).pack(side="right")
 
