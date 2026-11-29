@@ -155,6 +155,8 @@ class MediaFetchApp(ctk.CTk):
         self.playlist_checkboxes: Dict[str, Any] = {}
         self.queue_widgets: Dict[str, Dict[str, Any]] = {}
         self.cached_update_info: Optional[Dict[str, Any]] = None
+        self._is_updating: bool = False
+        self._is_checking_updates: bool = False
 
         self._build_layout()
         self._show_tab("downloader")
@@ -296,7 +298,8 @@ class MediaFetchApp(ctk.CTk):
         self.update_banner = ctk.CTkFrame(self.main_canvas, fg_color="#14532d", corner_radius=8)
         self.update_banner_lbl = ctk.CTkLabel(self.update_banner, text="Update Available", font=ctk.CTkFont(size=12, weight="bold"), text_color="#86efac")
         self.update_banner_lbl.pack(side="left", padx=14, pady=6)
-        ctk.CTkButton(self.update_banner, text="Update Now", width=100, height=26, corner_radius=6, fg_color="#16a34a", hover_color="#15803d", command=self._start_inapp_update).pack(side="right", padx=10, pady=6)
+        self.banner_update_btn = ctk.CTkButton(self.update_banner, text="Update Now", width=100, height=26, corner_radius=6, fg_color="#16a34a", hover_color="#15803d", command=self._start_inapp_update)
+        self.banner_update_btn.pack(side="right", padx=10, pady=6)
 
         # Views Container (Row 2)
         self.view_downloader = ctk.CTkFrame(self.main_canvas, fg_color="transparent")
@@ -1607,6 +1610,9 @@ class MediaFetchApp(ctk.CTk):
     # ================= UPDATER ================= #
 
     def _check_updates_async(self, show_popup_if_none: bool = False):
+        if self._is_checking_updates or self._is_updating:
+            return
+        self._is_checking_updates = True
         self.check_update_btn.configure(state="disabled", text="Checking...")
         self.update_status_label.configure(text="Contacting GitHub Releases...", text_color=PALETTE["text_muted"])
 
@@ -1621,6 +1627,7 @@ class MediaFetchApp(ctk.CTk):
         threading.Thread(target=_worker, daemon=True).start()
 
     def _on_update_check_result(self, info: Dict[str, Any], show_popup_if_none: bool):
+        self._is_checking_updates = False
         self.check_update_btn.configure(state="normal", text="Check for Updates")
         self.cached_update_info = info
 
@@ -1644,18 +1651,29 @@ class MediaFetchApp(ctk.CTk):
                 if show_popup_if_none: messagebox.showinfo("Up to Date", f"Media Fetch v{APP_VERSION} is up to date.")
 
     def _start_inapp_update(self):
+        if self._is_updating:
+            return
         if not self.cached_update_info or not self.cached_update_info.get("download_url"):
             return
+        self._is_updating = True
         url = self.cached_update_info["download_url"]
         exp_sha = self.cached_update_info.get("expected_sha256")
         chk_url = self.cached_update_info.get("checksum_url")
 
         self.apply_update_btn.configure(state="disabled", text="Updating...")
+        self.banner_update_btn.configure(state="disabled", text="Updating...")
+        self.update_banner_lbl.configure(text="Downloading Media Fetch update in background...")
         self.update_pbar.pack(fill="x", pady=(4, 2))
         self.update_plbl.pack(anchor="w", pady=(0, 10))
 
         def _prog(txt: str, ratio: float):
-            self.after(0, lambda: (self.update_plbl.configure(text=txt), self.update_pbar.set(ratio)))
+            self.after(0, lambda t=txt, r=ratio: (self.update_plbl.configure(text=t), self.update_pbar.set(r)))
+
+        def _on_fail(err: str):
+            self._is_updating = False
+            self.apply_update_btn.configure(state="normal", text="Update Now")
+            self.banner_update_btn.configure(state="normal", text="Update Now")
+            messagebox.showerror("Update Failed", err)
 
         def _worker():
             mgr = UpdateManager(current_version=APP_VERSION)
@@ -1668,7 +1686,7 @@ class MediaFetchApp(ctk.CTk):
                 mgr.apply_update(staged)
                 self.after(0, self.destroy)
             except Exception as e:
-                self.after(0, lambda err=str(e): messagebox.showerror("Update Failed", err))
+                self.after(0, _on_fail, str(e))
 
         threading.Thread(target=_worker, daemon=True).start()
 
