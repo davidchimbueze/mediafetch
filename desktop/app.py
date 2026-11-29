@@ -1612,7 +1612,10 @@ class MediaFetchApp(ctk.CTk):
 
         def _worker():
             mgr = UpdateManager(current_version=APP_VERSION, custom_endpoint=self.config_data.get("update_server") or None)
-            info = mgr.check_for_updates()
+            info = mgr.check_for_updates(
+                installed_asset_updated_at=self.config_data.get("installed_asset_updated_at"),
+                installed_asset_version=self.config_data.get("installed_asset_version"),
+            )
             self.after(0, self._on_update_check_result, info, show_popup_if_none)
 
         threading.Thread(target=_worker, daemon=True).start()
@@ -1623,9 +1626,10 @@ class MediaFetchApp(ctk.CTk):
 
         if info.get("update_available"):
             latest = info.get("latest_version")
-            self.update_status_label.configure(text=f"Version v{latest} available", text_color="#10b981")
+            tag_label = f"v{latest} Patch" if info.get("is_hotfix") else f"v{latest}"
+            self.update_status_label.configure(text=f"Update available ({tag_label})", text_color="#10b981")
             self.apply_update_btn.pack(side="left", padx=(0, 12))
-            self.update_banner_lbl.configure(text=f"Update Available: Media Fetch v{latest} is ready")
+            self.update_banner_lbl.configure(text=f"Update Available: Media Fetch {tag_label} is ready")
             self.update_banner.grid(row=1, column=0, sticky="ew", padx=24, pady=(12, 0))
             if show_popup_if_none:
                 if messagebox.askyesno("Update Available", f"A new version (v{latest}) is available!\n\n{info.get('release_notes', '')}\n\nInstall update now?"):
@@ -1657,6 +1661,10 @@ class MediaFetchApp(ctk.CTk):
             mgr = UpdateManager(current_version=APP_VERSION)
             try:
                 staged = mgr.download_update(url, progress_callback=_prog, expected_sha256=exp_sha, checksum_url=chk_url)
+                if self.cached_update_info.get("asset_updated_at"):
+                    self.config_data["installed_asset_updated_at"] = self.cached_update_info.get("asset_updated_at")
+                    self.config_data["installed_asset_version"] = self.cached_update_info.get("latest_version")
+                    save_config(self.config_data)
                 mgr.apply_update(staged)
                 self.after(0, self.destroy)
             except Exception as e:

@@ -4,6 +4,7 @@ Provides seamless background update checking, binary staging, and in-place appli
 without requiring users to manually visit websites or run setup wizards.
 """
 
+from datetime import datetime
 import hashlib
 import os
 import platform
@@ -18,6 +19,15 @@ import certifi
 import requests
 
 from .config import APP_VERSION
+
+
+def _parse_iso_timestamp(iso_str: Optional[str]) -> Optional[float]:
+    if not iso_str:
+        return None
+    try:
+        return datetime.fromisoformat(iso_str.replace("Z", "+00:00")).timestamp()
+    except Exception:
+        return None
 
 
 def parse_version(v_str: str) -> Tuple[int, ...]:
@@ -43,7 +53,11 @@ class UpdateManager:
         self.repo = repo
         self.custom_endpoint = custom_endpoint
 
-    def check_for_updates(self) -> Dict[str, Any]:
+    def check_for_updates(
+        self,
+        installed_asset_updated_at: Optional[float] = None,
+        installed_asset_version: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """
         Query remote releases to check if a newer version is available.
         Supports GitHub Releases API and custom JSON endpoints.
@@ -68,7 +82,6 @@ class UpdateManager:
                     remote_ver = parse_version(tag)
                     local_ver = parse_version(self.current_version)
 
-                    has_update = remote_ver > local_ver
                     notes = data.get("body") or data.get("notes", "Performance improvements and bug fixes.")
 
                     # Locate installer, portable, and checksum assets
@@ -76,6 +89,8 @@ class UpdateManager:
                     portable_url = None
                     installer_sha256 = None
                     portable_sha256 = None
+                    installer_updated_at = None
+                    portable_updated_at = None
                     checksum_url = None
 
                     assets = data.get("assets", [])
@@ -84,15 +99,34 @@ class UpdateManager:
                         d_url = a.get("browser_download_url")
                         digest = a.get("digest", "")
                         sha_val = digest.split("sha256:")[-1].strip() if digest.startswith("sha256:") else None
+                        upd_ts = _parse_iso_timestamp(a.get("updated_at"))
 
                         if "setup" in name and name.endswith(".exe"):
                             installer_url = d_url
                             installer_sha256 = sha_val
+                            installer_updated_at = upd_ts
                         elif ("portable" in name or name == "mediafetch.exe") and name.endswith(".exe"):
                             portable_url = d_url
                             portable_sha256 = sha_val
+                            portable_updated_at = upd_ts
                         elif name in ("sha256sums.txt", "checksums.txt") or name.endswith(".sha256"):
                             checksum_url = d_url
+
+                    remote_asset_ts = installer_updated_at if installer_url else portable_updated_at
+                    has_update = remote_ver > local_ver
+                    is_hotfix = False
+
+                    if not has_update and remote_ver == local_ver and remote_asset_ts:
+                        local_ts = None
+                        if installed_asset_updated_at and installed_asset_version == self.current_version:
+                            local_ts = float(installed_asset_updated_at)
+                        elif getattr(sys, "frozen", False) and os.path.exists(sys.executable):
+                            # 10-minute buffer prevents false-positive loop right after a fresh build
+                            local_ts = os.path.getmtime(sys.executable) + 600.0
+
+                        if local_ts is not None and remote_asset_ts > local_ts:
+                            has_update = True
+                            is_hotfix = True
 
                     # Fallback to direct download url if custom endpoint provided it
                     if not installer_url and not portable_url:
@@ -113,6 +147,8 @@ class UpdateManager:
                         "download_url": installer_url or portable_url,
                         "expected_sha256": installer_sha256 if installer_url else portable_sha256,
                         "checksum_url": checksum_url,
+                        "asset_updated_at": remote_asset_ts,
+                        "is_hotfix": is_hotfix,
                         "is_installer": bool(installer_url),
                         "checked_at": time.time(),
                         "error": None,
