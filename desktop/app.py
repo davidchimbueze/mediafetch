@@ -149,6 +149,8 @@ class MediaFetchApp(ctk.CTk):
         self.queue_filter = "active"
         self.library_filter = "all"
 
+        self.current_metadata: Optional[Dict[str, Any]] = None
+        self._preview_req_id: int = 0
         self.playlist_entries: List[Dict[str, Any]] = []
         self.playlist_checkboxes: Dict[str, Any] = {}
         self.queue_widgets: Dict[str, Dict[str, Any]] = {}
@@ -438,7 +440,8 @@ class MediaFetchApp(ctk.CTk):
             text_color=PALETTE["text_primary"]
         )
         self.url_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
-        self.url_entry.bind("<KeyRelease>", lambda e: self._detect_platform_badge())
+        self.url_entry.bind("<KeyRelease>", lambda e: self._on_url_changed())
+        self.url_entry.bind("<Return>", lambda e: self._trigger_auto_preview())
 
         ctk.CTkButton(
             inp_row,
@@ -452,6 +455,44 @@ class MediaFetchApp(ctk.CTk):
             text_color=PALETTE["text_primary"],
             command=self._paste_url
         ).pack(side="right")
+
+        # Compact Auto-Preview Row (Shown automatically when a valid link is pasted)
+        self.url_preview_row = ctk.CTkFrame(
+            url_card,
+            fg_color=PALETTE["bg_canvas"],
+            border_color=PALETTE["border"],
+            border_width=1,
+            corner_radius=8
+        )
+        self.url_preview_row.grid_columnconfigure(1, weight=1)
+
+        self.preview_thumb_lbl = ctk.CTkLabel(
+            self.url_preview_row,
+            text="",
+            width=112,
+            height=63,
+            fg_color=PALETTE["bg_surface_2"],
+            corner_radius=6
+        )
+        self.preview_thumb_lbl.grid(row=0, column=0, rowspan=2, padx=(10, 12), pady=10, sticky="w")
+
+        self.preview_title_lbl = ctk.CTkLabel(
+            self.url_preview_row,
+            text="Fetching media preview...",
+            font=ctk.CTkFont(size=13, weight="bold"),
+            text_color=PALETTE["text_primary"],
+            anchor="w"
+        )
+        self.preview_title_lbl.grid(row=0, column=1, sticky="sw", padx=(0, 12), pady=(12, 2))
+
+        self.preview_meta_lbl = ctk.CTkLabel(
+            self.url_preview_row,
+            text="",
+            font=ctk.CTkFont(size=11),
+            text_color=PALETTE["text_secondary"],
+            anchor="w"
+        )
+        self.preview_meta_lbl.grid(row=1, column=1, sticky="nw", padx=(0, 12), pady=(0, 12))
 
         # Card 2A: Video Options Card
         self.video_options_card = ctk.CTkFrame(self.view_downloader, fg_color=PALETTE["bg_card"], border_color=PALETTE["border"], border_width=1, corner_radius=12)
@@ -668,8 +709,74 @@ class MediaFetchApp(ctk.CTk):
                 self.url_entry.delete(0, "end")
                 self.url_entry.insert(0, clip)
                 self._detect_platform_badge()
+                self._trigger_auto_preview()
         except Exception:
             pass
+
+    def _on_url_changed(self):
+        self._detect_platform_badge()
+        u = self.url_entry.get().strip()
+        if not u:
+            self.current_metadata = None
+            self.url_preview_row.pack_forget()
+        elif is_valid_media_url(u) and (not self.current_metadata or self.current_metadata.get("webpage_url") != u):
+            if hasattr(self, "_url_debounce_id") and self._url_debounce_id:
+                self.after_cancel(self._url_debounce_id)
+            self._url_debounce_id = self.after(650, self._trigger_auto_preview)
+
+    def _trigger_auto_preview(self):
+        url = self.url_entry.get().strip()
+        if not is_valid_media_url(url):
+            self.url_preview_row.pack_forget()
+            return
+
+        self._preview_req_id += 1
+        req_id = self._preview_req_id
+        self.current_metadata = None
+        self.preview_thumb_lbl.configure(image=None, text="...")
+        self.preview_title_lbl.configure(text="Fetching media details...")
+        self.preview_meta_lbl.configure(text="Inspecting stream...")
+        self.url_preview_row.pack(fill="x", padx=16, pady=(0, 14))
+
+        def _worker():
+            b_val, c_file = self._get_auth_params()
+            try:
+                meta = self.engine.extract_metadata(url, browser_cookies=b_val, cookie_file=c_file)
+                self.after(0, self._on_preview_loaded, req_id, url, meta, None)
+            except Exception as e:
+                self.after(0, self._on_preview_loaded, req_id, url, None, str(e))
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _on_preview_loaded(self, req_id: int, url: str, meta: Optional[Dict[str, Any]], err: Optional[str]):
+        if req_id != self._preview_req_id:
+            return
+        if err or not meta:
+            self.preview_thumb_lbl.configure(text="!")
+            self.preview_title_lbl.configure(text="Preview unavailable (you can still try downloading)")
+            self.preview_meta_lbl.configure(text=self._truncate_title(err or "", 65))
+            return
+
+        meta["webpage_url"] = url
+        self.current_metadata = meta
+        self.preview_title_lbl.configure(text=self._truncate_title(meta.get("title", "Media"), 64))
+        uploader = meta.get("uploader", "Unknown")
+        dur = meta.get("duration_string", "-")
+        views = meta.get("view_count_string", "-")
+        self.preview_meta_lbl.configure(text=f"{uploader}  •  {dur}  •  {views}")
+
+        thumb_url = meta.get("thumbnail")
+        if thumb_url:
+            def _load_thumb():
+                try:
+                    r = requests.get(thumb_url, timeout=6)
+                    if r.status_code == 200 and req_id == self._preview_req_id:
+                        img = Image.open(io.BytesIO(r.content)).convert("RGBA").resize((112, 63), Image.Resampling.LANCZOS)
+                        ctk_img = ctk.CTkImage(light_image=img, dark_image=img, size=(112, 63))
+                        self.after(0, lambda: self.preview_thumb_lbl.configure(text="", image=ctk_img))
+                except Exception:
+                    pass
+            threading.Thread(target=_load_thumb, daemon=True).start()
 
     def _get_audio_settings(self):
         p = self.selected_audio_preset
@@ -710,9 +817,12 @@ class MediaFetchApp(ctk.CTk):
         clip_start = self.clip_start_entry.get().strip() if self.clip_switch.get() else None
         clip_end = self.clip_end_entry.get().strip() if self.clip_switch.get() else None
 
+        title = self.current_metadata.get("title", "Analyzing URL...") if self.current_metadata else "Analyzing URL..."
+        thumb = self.current_metadata.get("thumbnail") if self.current_metadata else None
         task = DownloadTask(
             url=url,
-            title="Analyzing URL...",
+            title=title,
+            thumbnail=thumb,
             format_type=self.downloader_mode,
             quality=self.selected_video_res if self.downloader_mode == "video" else "best",
             audio_codec=codec,
