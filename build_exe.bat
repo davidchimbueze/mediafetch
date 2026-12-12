@@ -8,7 +8,10 @@ echo.
 
 cd /d "%~dp0"
 
-echo [1/3] Packaging Executable via MediaFetch.spec...
+set "APP_VERSION=3.0.0"
+for /f "delims=" %%v in ('python -c "from core.config import APP_VERSION; print(APP_VERSION)" 2^>nul') do set "APP_VERSION=%%v"
+
+echo [1/3] Packaging Executable (v!APP_VERSION!) via MediaFetch.spec...
 python -m PyInstaller MediaFetch.spec --noconfirm --clean
 
 if %ERRORLEVEL% NEQ 0 (
@@ -20,7 +23,6 @@ if %ERRORLEVEL% NEQ 0 (
 
 if exist "dist\MediaFetch.exe" (
     copy /Y "dist\MediaFetch.exe" "dist\MediaFetch-Portable.exe" >nul
-    copy /Y "dist\MediaFetch.exe" "dist\MediaFetch.exe" >nul
     echo [OK] Standalone executables ready in dist\
 ) else (
     echo [ERROR] dist\MediaFetch.exe not found!
@@ -41,12 +43,12 @@ if not exist "!ISCC_PATH!" (
 
 if exist "!ISCC_PATH!" (
     echo [3/3] Compiling Windows Setup Wizard (.exe)...
-    "!ISCC_PATH!" "%~dp0installer.iss"
+    "!ISCC_PATH!" "/DMyAppVersion=!APP_VERSION!" "%~dp0installer.iss"
     if %ERRORLEVEL% EQU 0 (
         echo.
         echo =======================================================
         echo [SUCCESS] Windows Installer Ready:
-        echo   dist\MediaFetch-Setup.exe
+        echo   dist\MediaFetch-Setup-v!APP_VERSION!.exe
         echo =======================================================
     ) else (
         echo [WARNING] Inno Setup compilation encountered an issue.

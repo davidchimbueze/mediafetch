@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0F5CCE"/>
+      <stop offset="100%" stop-color="#093EAC"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="512" height="512" rx="112" ry="112" fill="url(#bg-grad)"/>
+  <!-- Translucent Play Triangle -->
+  <path d="M195 137 L254 170 L195 203 Z" fill="#FFFFFF" fill-opacity="0.32" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="6" stroke-linejoin="round"/>
+  <!-- MF + Arrow Monogram -->
+  <g fill="#FFFFFF">
+    <!-- Left vertical stem -->
+    <rect x="72.5" y="168" width="35" height="193"/>
+    <!-- M-to-F continuous path -->
+    <path d="M90 168 Q90 147.5 112 147.5 Q132 147.5 142 170 L202 300 Q218 338 234 300 L294 170 Q306 147.5 336 147.5 L438 147.5"
+          fill="none" stroke="#FFFFFF" stroke-width="35" stroke-linecap="butt" stroke-linejoin="round"/>
+    <!-- F top bar square end -->
+    <rect x="334" y="130" width="104" height="35"/>
+    <!-- F vertical stem -->
+    <rect x="328" y="147.5" width="35" height="210.5"/>
+    <!-- F middle bar -->
+    <polygon points="316,239 425,239 425,274 301,274"/>
+    <!-- Downward arrowhead -->
+    <polygon points="287,344 345.5,358 404,344 345.5,427"/>
+  </g>
+</svg>

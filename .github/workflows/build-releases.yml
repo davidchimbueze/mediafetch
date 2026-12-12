@@ -9,7 +9,7 @@ on:
       tag:
         description: 'Target release tag'
         required: false
-        default: 'v2.2.0'
+        default: 'v3.0.0'
 
 permissions:
   contents: write
@@ -54,8 +54,17 @@ jobs:
       - name: Build Executable & Inno Setup Installer
         shell: pwsh
         run: |
+          $app_ver = python -c "from core.config import APP_VERSION; print(APP_VERSION)"
+          $tag_candidate = "${{ inputs.tag }}"
+          if (-not $tag_candidate -and "${{ github.ref_type }}" -eq "tag") {
+            $tag_candidate = "${{ github.ref_name }}"
+          }
+          if ($tag_candidate -match '^v?(\d+\.\d+\.\d+(?:\.\d+)?)$') {
+            $app_ver = $Matches[1]
+          }
+          $env:MEDIAFETCH_VERSION = $app_ver
           python -m PyInstaller MediaFetch.spec --noconfirm
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$app_ver" installer.iss
 
       - name: Upload Windows Asset to Release
         env:
@@ -145,7 +154,9 @@ jobs:
 
       - name: Build macOS App Bundle
         run: |
+          APP_VER=$(python -c "from core.config import APP_VERSION; print(APP_VERSION)")
           pyinstaller --name "MediaFetch" --windowed --noconfirm \
+            --osx-bundle-identifier "com.mediafetch.desktop" \
             --icon app_icon.png \
             --add-data "app_icon.png:." \
             --add-data "brand_banner.png:." \
@@ -155,6 +166,11 @@ jobs:
             --collect-all "customtkinter" \
             --collect-all "curl_cffi" \
             app.py
+          PLIST="dist/MediaFetch.app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $APP_VER" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string $APP_VER" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $APP_VER" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $APP_VER" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName MediaFetch" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string MediaFetch" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :NSHumanReadableCopyright 'Copyright (c) 2026 Chimbueze David Okoroji'" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :NSHumanReadableCopyright string 'Copyright (c) 2026 Chimbueze David Okoroji'" "$PLIST"
           cd dist
           zip -r ../MediaFetch-macOS.zip "MediaFetch.app"
           cd ..
